@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NanoSwitch - Mando de Gestión Molecular</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Orbitron:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #020617;
+            color: #e0f2fe;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            overflow-y: auto;
+            padding: 40px 0;
+        }
+
+        /* Chasis del mando */
+        .remote-chassis {
+            width: 380px;
+            height: 880px;
+            background: #1e293b;
+            border-radius: 65px;
+            padding: 25px;
+            box-shadow: 
+                0 0 0 4px #334155,
+                inset 0 10px 20px rgba(255,255,255,0.05),
+                20px 20px 60px #000,
+                -10px -10px 40px rgba(30, 41, 59, 0.5);
+            position: relative;
+            border: 2px solid #475569;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            flex-shrink: 0;
+        }
+
+        /* Pantalla integrada */
+        .device-screen {
+            background: #000;
+            height: 440px;
+            border-radius: 35px;
+            border: 10px solid #0f172a;
+            box-shadow: inset 0 0 30px rgba(56, 189, 248, 0.15);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        .screen-off {
+            background: #050505 !important;
+            filter: brightness(0);
+        }
+
+        .screen-inner {
+            padding: 15px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at center, #0c4a6e 0%, #000 90%);
+        }
+
+        /* Botones físicos */
+        .button-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 0 10px;
+        }
+
+        .physical-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 20px;
+            box-shadow: 
+                6px 6px 12px #0f172a,
+                -4px -4px 10px #334155;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .physical-btn:active {
+            box-shadow: 
+                inset 4px 4px 8px #0f172a,
+                inset -4px -4px 8px #334155;
+            transform: scale(0.97);
+        }
+
+        .btn-label {
+            font-size: 10px;
+            margin-top: 6px;
+            opacity: 0.8;
+        }
+
+        .btn-main { height: 95px; }
+        .btn-small { height: 60px; font-size: 12px; flex-direction: row; gap: 8px; border-radius: 15px; }
+
+        .btn-shrink { color: #38bdf8; }
+        .btn-restore { color: #4ade80; }
+        
+        .btn-power-round { 
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            color: #ef4444; 
+            border: 1px solid #7f1d1d;
+            box-shadow: 
+                0 0 10px rgba(239, 68, 68, 0.2),
+                4px 4px 8px #0f172a,
+                -2px -2px 6px #334155;
+        }
+
+        .btn-power-round:active {
+            box-shadow: inset 3px 3px 6px #0f172a, inset -2px -2px 4px #334155;
+        }
+
+        .btn-restore:disabled, .btn-shrink:disabled { 
+            opacity: 0.2; 
+            cursor: not-allowed; 
+            box-shadow: none;
+            background: #0f172a;
+        }
+
+        /* Visor */
+        .scanner-view {
+            height: 160px;
+            position: relative;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            border-radius: 20px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.4);
+        }
+
+        .scanner-laser {
+            height: 2px;
+            background: #38bdf8;
+            width: 100%;
+            position: absolute;
+            top: 0;
+            animation: scan-loop 2.5s infinite linear;
+            box-shadow: 0 0 15px #38bdf8;
+            z-index: 10;
+        }
+
+        @keyframes scan-loop {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+
+        .object-preview {
+            font-size: 70px;
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .shrunk { transform: scale(0.25); opacity: 0.7; }
+        .normal { transform: scale(1); opacity: 1; }
+
+        .inventory-area {
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        /* Modales */
+        .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        /* Botón eliminar interno (solo aparece en hover) */
+        .delete-btn-inner {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 20px;
+            height: 20px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.2s ease;
+            z-index: 20;
+        }
+
+        .group:hover .delete-btn-inner {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Notificación interna de la pantalla */
+        .screen-toast {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: rgba(14, 165, 233, 0.95);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            z-index: 100;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            white-space: nowrap;
+            border: 1px solid rgba(255,255,255,0.2);
+            pointer-events: none;
+        }
+
+        .screen-toast.active {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="remote-chassis">
+        
+        <!-- PANTALLA -->
+        <div id="main-screen" class="device-screen">
+            <!-- Notificación interna -->
+            <div id="screen-toast" class="screen-toast">SISTEMA INICIADO</div>
+
+            <div class="screen-inner">
+                <!-- Barra de estado -->
+                <div class="flex justify-between items-center mb-3">
+                    <div class="text-[10px] text-sky-400 font-bold tracking-widest uppercase">NanoSwitch OS</div>
+                    <div id="bat-status" class="text-[10px] text-green-500 font-mono">100%</div>
+                </div>
+
+                <!-- Visor -->
+                <div class="scanner-view flex items-center justify-center">
+                    <div class="scanner-laser"></div>
+                    <div id="target-obj" class="object-preview">🚗</div>
+                </div>
+
+                <!-- Etiquetas -->
+                <div class="text-center mb-4">
+                    <div id="target-label" class="text-xs font-bold uppercase text-sky-200">Vehículo Familiar</div>
+                    <div id="m-status" class="text-[9px] text-sky-500/70 font-bold uppercase tracking-widest mt-1">Masa Original: 1,450 KG</div>
+                </div>
+
+                <!-- Inventario -->
+                <div class="inventory-area">
+                    <div id="inv-grid" class="grid grid-cols-3 gap-2">
+                        <!-- Items -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Restaurar -->
+            <div id="modal-confirm" class="hidden modal-overlay text-center">
+                <div class="bg-slate-900/90 p-6 rounded-3xl border border-yellow-500/30">
+                    <div class="text-yellow-500 text-3xl mb-3">⚠️</div>
+                    <div class="text-xs font-bold uppercase text-yellow-500 mb-2 tracking-tighter">Confirmar Agrandado</div>
+                    <p class="text-[10px] text-sky-200 mb-4 italic">AVISO: Verifique que el espacio circundante es suficiente para la restauración física del objeto.</p>
+                    <button onclick="execRestore()" class="w-full physical-btn bg-green-600 text-white py-4 text-xs mb-3 border-none shadow-none flex-row">Confirmar</button>
+                    <button onclick="closeModal('modal-confirm')" class="text-[10px] text-slate-500 uppercase font-bold">Cancelar</button>
+                </div>
+            </div>
+
+            <!-- Modal Añadir -->
+            <div id="modal-add" class="hidden modal-overlay">
+                <div class="w-full flex flex-col h-full bg-slate-950 p-4 rounded-3xl border border-sky-900/30">
+                    <div class="text-[10px] font-bold text-sky-400 uppercase mb-3">Registrar nuevo objeto</div>
+                    
+                    <div class="bg-slate-900 rounded-2xl p-2 mb-3 flex-1 overflow-hidden flex flex-col border border-sky-900/20">
+                        <div id="emoji-sel" class="text-4xl text-center mb-2">📦</div>
+                        <div id="emoji-picker" class="grid grid-cols-5 gap-2 overflow-y-auto text-xl p-1">
+                            <!-- Emojis -->
+                        </div>
+                    </div>
+
+                    <input id="in-name" type="text" placeholder="Nombre" class="w-full bg-black border border-sky-900 rounded-xl p-3 text-xs mb-2 outline-none">
+                    <input id="in-mass" type="text" placeholder="Masa (kg)" class="w-full bg-black border border-sky-900 rounded-xl p-3 text-xs mb-4 outline-none">
+                    
+                    <button onclick="execAdd()" class="physical-btn bg-sky-600 text-white py-4 text-xs mb-2 border-none flex-row">Registrar</button>
+                    <button onclick="closeModal('modal-add')" class="text-[10px] text-slate-500 uppercase font-bold text-center">Cerrar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ENERGÍA (Centro) -->
+        <div class="flex justify-center px-2">
+            <button onclick="togglePower()" class="physical-btn btn-power-round">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18.36 6.64a9 9 0 11-12.73 0M12 2v10"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- CONTROLES FÍSICOS -->
+        <div class="button-section">
+            <div class="grid grid-cols-2 gap-4">
+                <!-- Minimizar (Convergiendo) -->
+                <button onclick="handleShrink()" id="btn-sh" class="physical-btn btn-main btn-shrink">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 4l6 6M10 7v3h-3"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 4l-6 6M14 7v3h3"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 20l6-6M10 17v-3h-3"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 20l-6-6M14 17v-3h3"></path>
+                    </svg>
+                    <span class="btn-label">Minimizar</span>
+                </button>
+
+                <!-- Restaurar (Divergiendo) -->
+                <button onclick="requestRestore()" id="btn-res" class="physical-btn btn-main btn-restore">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 10L4 4M4 8V4h4"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 10l6-6M16 4h4v4"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 14l-6 6M4 16v4h4"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 14l6 6M16 20h4v-4"></path>
+                    </svg>
+                    <span class="btn-label">Restaurar</span>
+                </button>
+            </div>
+
+            <button onclick="openModal('modal-add')" class="physical-btn btn-small text-sky-100">
+                <span class="text-xl">+</span>
+                <span>Nuevo Escaneo</span>
+            </button>
+        </div>
+
+        <!-- Decoración mando -->
+        <div class="flex justify-center gap-2 mt-auto pb-4 opacity-20">
+            <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+            <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const emojiList = ['🚐','🚗','🚲','🏍️','🛥️','🧳','⛺','🛶','💻','📺','🏠','🛌','🎸','🎹','🎮','🏢'];
+
+        let objects = [
+            { id: 1, name: 'Vehículo Familiar', emoji: '🚗', mass: '1,450 KG', status: 'normal' },
+            { id: 2, name: 'Piano de Cola', emoji: '🎹', mass: '350 KG', status: 'shrunk' },
+            { id: 3, name: 'Caravana Viaje', emoji: '🚐', mass: '2,800 KG', status: 'shrunk' },
+            { id: 4, name: 'Barco Recreativo', emoji: '🛥️', mass: '1,200 KG', status: 'normal' }
+        ];
+
+        let currentIndex = 0;
+        let selectedEmoji = '📦';
+        let isPowerOn = true;
+
+        function togglePower() {
+            isPowerOn = !isPowerOn;
+            document.getElementById('main-screen').classList.toggle('screen-off', !isPowerOn);
+            if (isPowerOn) showMsg("SISTEMA NANO-ON");
+        }
+
+        function updateDisplay() {
+            if (!isPowerOn || objects.length === 0) {
+                if(objects.length === 0 && isPowerOn) {
+                    document.getElementById('target-obj').innerText = '🔍';
+                    document.getElementById('target-label').innerText = 'SIN OBJETIVOS';
+                    document.getElementById('m-status').innerText = 'ESPERANDO SEÑAL';
+                }
+                renderInventory();
+                return;
+            }
+
+            const obj = objects[currentIndex];
+            const target = document.getElementById('target-obj');
+            
+            target.innerText = obj.emoji;
+            target.className = `object-preview ${obj.status === 'shrunk' ? 'shrunk' : 'normal'}`;
+            
+            document.getElementById('target-label').innerText = obj.name;
+            document.getElementById('m-status').innerText = `Masa Original: ${obj.mass}`;
+            
+            const bSh = document.getElementById('btn-sh');
+            const bRes = document.getElementById('btn-res');
+
+            if (obj.status === 'shrunk') {
+                bSh.disabled = true; bSh.style.opacity = "0.2";
+                bRes.disabled = false; bRes.style.opacity = "1";
+            } else {
+                bSh.disabled = false; bSh.style.opacity = "1";
+                bRes.disabled = true; bRes.style.opacity = "0.2";
+            }
+
+            renderInventory();
+        }
+
+        function renderInventory() {
+            const grid = document.getElementById('inv-grid');
+            grid.innerHTML = '';
+            objects.forEach((obj, i) => {
+                const div = document.createElement('div');
+                div.className = `bg-black/30 aspect-square rounded-2xl border-2 flex items-center justify-center text-2xl cursor-pointer relative transition-all group ${i === currentIndex ? 'border-sky-400 bg-sky-900/20' : 'border-transparent'}`;
+                
+                // Botón eliminar (X) solo si no está minimizado
+                const deleteIcon = obj.status === 'normal' ? 
+                    `<div onclick="deleteItem(event, ${i})" class="delete-btn-inner">✕</div>` : '';
+
+                div.innerHTML = `
+                    <div onclick="selectItem(${i})" class="w-full h-full flex items-center justify-center">
+                        ${obj.emoji}
+                        ${obj.status === 'shrunk' ? '<div class="absolute top-1 right-1 w-2 h-2 bg-sky-400 rounded-full animate-pulse"></div>' : ''}
+                    </div>
+                    ${deleteIcon}
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function selectItem(i) { currentIndex = i; updateDisplay(); }
+
+        function showMsg(txt) {
+            const toast = document.getElementById('screen-toast');
+            toast.innerText = txt;
+            toast.classList.add('active');
+            setTimeout(() => toast.classList.remove('active'), 2500);
+        }
+
+        function handleShrink() {
+            if (!isPowerOn || objects.length === 0) return;
+            const obj = objects[currentIndex];
+            showMsg("COMPRIMIENDO...");
+            setTimeout(() => {
+                obj.status = 'shrunk';
+                updateDisplay();
+                showMsg(`OBJETO REDUCIDO`);
+            }, 1200);
+        }
+
+        function requestRestore() {
+            if (!isPowerOn || objects.length === 0) return;
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        function execRestore() {
+            closeModal('modal-confirm');
+            const obj = objects[currentIndex];
+            showMsg("RESTAURANDO...");
+            setTimeout(() => {
+                obj.status = 'normal';
+                updateDisplay();
+                showMsg(`TAMAÑO ORIGINAL`);
+            }, 1200);
+        }
+
+        function deleteItem(e, i) {
+            e.stopPropagation();
+            if (objects[i].status === 'shrunk') {
+                showMsg("❌ RESTAURE PRIMERO");
+                return;
+            }
+            objects.splice(i, 1);
+            if (currentIndex >= objects.length) currentIndex = Math.max(0, objects.length - 1);
+            updateDisplay();
+            showMsg("REGISTRO BORRADO");
+        }
+
+        function openModal(id) {
+            if (!isPowerOn) return;
+            document.getElementById(id).classList.remove('hidden');
+            if (id === 'modal-add') initPicker();
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function initPicker() {
+            const grid = document.getElementById('emoji-picker');
+            grid.innerHTML = '';
+            emojiList.forEach(emoji => {
+                const s = document.createElement('span');
+                s.innerText = emoji;
+                s.className = 'cursor-pointer hover:bg-sky-500/20 p-2 rounded-xl text-center transition-colors';
+                s.onclick = () => {
+                    selectedEmoji = emoji;
+                    document.getElementById('emoji-sel').innerText = emoji;
+                };
+                grid.appendChild(s);
+            });
+        }
+
+        function execAdd() {
+            const name = document.getElementById('in-name').value || 'Objeto';
+            const mass = document.getElementById('in-mass').value || '0';
+            objects.push({ id: Date.now(), name, emoji: selectedEmoji, mass: `${mass} KG`, status: 'normal' });
+            currentIndex = objects.length - 1;
+            closeModal('modal-add');
+            updateDisplay();
+            showMsg("NUEVO ESCANEO OK");
+        }
+
+        setInterval(() => {
+            if(isPowerOn) {
+                const bat = 95 + Math.floor(Math.random() * 5);
+                document.getElementById('bat-status').innerText = `${bat}%`;
+            }
+        }, 8000);
+
+        window.onload = updateDisplay;
+    </script>
+</body>
+</html>
